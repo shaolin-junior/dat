@@ -3,6 +3,8 @@
 #include <stdbool.h>
 #include <openssl/evp.h>
 #include <errno.h>
+#include <stdlib.h>
+#include <windows.h>
 #include "println2.h"
 
 #define ERROR_NOT_EXISTS 1
@@ -22,157 +24,114 @@ typedef enum{
 
 } OutputCode;
 
-#ifdef _WIN32
-    #include <windows.h>
-    DWORD cat_win_error = ERROR_SUCCESS;
+    
+DWORD cat_win_error = ERROR_SUCCESS;
 
-    int validate_cat_args(const char *path_a, const char *path_b, const char *final_path) {
-        HANDLE h_a = CreateFileA(path_a, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+int validate_cat_args(const char *path_a, const char *path_b, const char *final_path) {
+    HANDLE h_a = CreateFileA(path_a, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
 
-        if (h_a == INVALID_HANDLE_VALUE) {
-            DWORD error = GetLastError();
+    if (h_a == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
 
-            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
-                return ERROR_NOT_EXISTS;
-            }
-            cat_win_error = error;
-
-            return ERROR_CAT_ACCESS;
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+            return ERROR_NOT_EXISTS;
         }
+        cat_win_error = error;
 
-        HANDLE h_b = CreateFileA(path_b, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        return ERROR_CAT_ACCESS;
+    }
 
-        if (h_b == INVALID_HANDLE_VALUE) {
-            DWORD error = GetLastError();
+    HANDLE h_b = CreateFileA(path_b, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
 
-            CloseHandle(h_a);
+    if (h_b == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
 
-            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
-                return ERROR_NOT_EXISTS;
-            }
-            cat_win_error = error;
+        CloseHandle(h_a);
 
-            return ERROR_CAT_ACCESS;
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+            return ERROR_NOT_EXISTS;
         }
+        cat_win_error = error;
 
-        HANDLE h_f = CreateFileA(final_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        return ERROR_CAT_ACCESS;
+    }
 
-        if (h_f == INVALID_HANDLE_VALUE) {
-            DWORD error = GetLastError();
+    HANDLE h_f = CreateFileA(final_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
 
-            CloseHandle(h_a);
-            CloseHandle(h_b);
+    if (h_f == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
 
-            if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
-                return 0;
-            }
-            cat_win_error = error;
+        CloseHandle(h_a);
+        CloseHandle(h_b);
 
-            return ERROR_CAT_ACCESS;
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+            return 0;
         }
+        cat_win_error = error;
 
-        BY_HANDLE_FILE_INFORMATION info_a;
-        BY_HANDLE_FILE_INFORMATION info_b;
-        BY_HANDLE_FILE_INFORMATION info_f;
+        return ERROR_CAT_ACCESS;
+    }
 
-        if (!GetFileInformationByHandle(h_a, &info_a) || !GetFileInformationByHandle(h_b, &info_b) || !GetFileInformationByHandle(h_f, &info_f)) {
+    BY_HANDLE_FILE_INFORMATION info_a;
+    BY_HANDLE_FILE_INFORMATION info_b;
+    BY_HANDLE_FILE_INFORMATION info_f;
 
-            cat_win_error = GetLastError();
+    if (!GetFileInformationByHandle(h_a, &info_a) || !GetFileInformationByHandle(h_b, &info_b) || !GetFileInformationByHandle(h_f, &info_f)) {
 
-            CloseHandle(h_a);
-            CloseHandle(h_b);
-            CloseHandle(h_f);
-
-            return ERROR_CAT_ACCESS;
-        }
-
-        bool same_a = info_f.dwVolumeSerialNumber == info_a.dwVolumeSerialNumber && info_f.nFileIndexHigh == info_a.nFileIndexHigh && info_f.nFileIndexLow == info_a.nFileIndexLow;
-
-        bool same_b = info_f.dwVolumeSerialNumber == info_b.dwVolumeSerialNumber && info_f.nFileIndexHigh == info_b.nFileIndexHigh && info_f.nFileIndexLow == info_b.nFileIndexLow;
+        cat_win_error = GetLastError();
 
         CloseHandle(h_a);
         CloseHandle(h_b);
         CloseHandle(h_f);
 
-        if (same_a || same_b) {
-            return ERROR_SAME_FILE;
-        }
-
-        return 0;
+        return ERROR_CAT_ACCESS;
     }
-    void manage_cat_error(int err) {
-        switch (err) {
-            case ERROR_NOT_EXISTS:
-                println("Error: uno de los archivos a concatenar no existe. Por favor revise si lo ha escrito correctamente.");
-                break;
 
-            case ERROR_SAME_FILE:
-                println("Error: no puede concatenar un archivo dentro de sí mismo ya que el contenido del archivo donde se concatena se borra.");
-                break;
+    bool same_a = info_f.dwVolumeSerialNumber == info_a.dwVolumeSerialNumber && info_f.nFileIndexHigh == info_a.nFileIndexHigh && info_f.nFileIndexLow == info_a.nFileIndexLow;
 
-            case ERROR_CAT_ACCESS: {
-                char buffer[256];
+    bool same_b = info_f.dwVolumeSerialNumber == info_b.dwVolumeSerialNumber && info_f.nFileIndexHigh == info_b.nFileIndexHigh && info_f.nFileIndexLow == info_b.nFileIndexLow;
 
-                DWORD length = FormatMessageA(
-                    FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-                    NULL,
-                    cat_win_error,
-                    0,
-                    buffer,
-                    sizeof(buffer),
-                    NULL
-                );
+    CloseHandle(h_a);
+    CloseHandle(h_b);
+    CloseHandle(h_f);
 
-                if (length == 0) {
-                    printf("Error de Windows: %lu\n", cat_win_error);
-                } else {
-                    println("Error de acceso: %s", buffer);
-                }
+    if (same_a || same_b) {
+        return ERROR_SAME_FILE;
+    }
+
+    return 0;
+}
+void manage_cat_error(int err) {
+    switch (err) {
+        case ERROR_NOT_EXISTS:
+            println("Error: uno de los archivos a concatenar no existe. Por favor revise si lo ha escrito correctamente.");
+            break;
+
+        case ERROR_SAME_FILE:
+            println("Error: no puede concatenar un archivo dentro de sí mismo ya que el contenido del archivo donde se concatena se borra.");
+            break;
+
+        case ERROR_CAT_ACCESS: {
+            char buffer[256];
+
+            DWORD length = FormatMessageA(
+                FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                NULL,
+                cat_win_error,
+                0,
+                buffer,
+                sizeof(buffer),
+                NULL
+            );
+
+            if (length == 0) {
+                printf("Error de Windows: %lu\n", cat_win_error);
+            } else {
+                println("Error de acceso: %s", buffer);
             }
         }
     }
-#else
-    #include <sys/stat.h>
-    int validate_cat_args(const char *path_a, const char *path_b, const char *final_path) {
-        struct stat st1, st2, stf;
-        if (stat(path_a, &st1) != 0) {
-            if (errno == ENOENT) {
-                return ERROR_NOT_EXISTS;
-            }
-            return ERROR_CAT_ACCESS;
-        }
-
-        if (stat(path_b, &st2) != 0) {
-            if (errno == ENOENT) {
-                return ERROR_NOT_EXISTS;
-            }
-            return ERROR_CAT_ACCESS;
-        }
-
-        if (stat(final_path, &stf) != 0) {
-            if (errno == ENOENT) {
-                return 0;
-            }
-            return ERROR_CAT_ACCESS;
-        }
-
-        return ((st1.st_dev == stf.st_dev) && (st1.st_ino == stf.st_ino)) || ((st2.st_dev == stf.st_dev) && (st2.st_ino == stf.st_ino)) ? ERROR_SAME_FILE: 0;
-    }
-    
-    void manage_cat_error(int err) {
-        switch (err) {
-            case ERROR_NOT_EXISTS:
-                println("Error: uno de los archivos a concatenar no existe. Por favor revise si lo ha escrito correctamente.");
-                break;
-            case ERROR_SAME_FILE:
-                println("Error: no puede concatenar un archivo dentro de sí mismo ya que el contenido del archivo donde se concatena se borra.");
-                break;
-            case ERROR_CAT_ACCESS:
-                perror("dat");
-                break;
-        }
-    }
-#endif
+}
 
 typedef struct {
     bool help;
@@ -346,7 +305,7 @@ int print_file(FILE *file) {
             }
         }
         buffer2[y] = '\0';
-        printf("%s", buffer2);
+        fwrite(buffer2, sizeof(char), y, stdout);
         y = 0;
     }
 
@@ -558,11 +517,6 @@ int concatenate(const char *path_a, const char *path_b, const char *path_final, 
 }
 
 int main(int argc, char *argv[]) {
-
-#ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);
-    SetConsoleCP(CP_UTF8);
-#endif
 
     if (argc < 2) {
         println("Mire dat --help para ver como usar el programa.");
