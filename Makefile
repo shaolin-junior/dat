@@ -1,6 +1,8 @@
 CC = gcc
 WINDRES = windres
 
+CFLAGS = -O2 -Wall -Wextra
+
 TARGET = dat.exe
 
 CFILES = $(wildcard *.c)
@@ -11,10 +13,10 @@ RESOURCE = resource.o
 LIBS = -lcrypto
 
 $(TARGET): $(OFILES) $(RESOURCE)
-	$(CC) $(OFILES) $(RESOURCE) -o $(TARGET) $(LIBS)
+	$(CC) $(CFLAGS) $(OFILES) $(RESOURCE) -o $(TARGET) $(LIBS)
 
 %.o: %.c
-	$(CC) -c $< -o $@
+	$(CC) $(CFLAGS) -c $< -o $@
 
 $(RESOURCE): resource.rc
 	$(WINDRES) resource.rc -o resource.o
