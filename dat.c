@@ -11,8 +11,8 @@
 
 #define BUFFER_SIZE 32770
 
-#define DAT_VERSION "0.6.0"
-#define DEV_VERSION "0.6.0.6"
+#define DAT_VERSION "0.7.0"
+#define DEV_VERSION "0.7.0.6"
 
 typedef enum{
     ALL_RIGHT = 0,
